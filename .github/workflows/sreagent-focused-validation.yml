@@ -1,0 +1,91 @@
+name: Temporary SRE Agent validation
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'tools/Azure.Mcp.Tools.SreAgent/**'
+      - 'servers/Azure.Mcp.Server/src/Resources/consolidated-tools.json'
+      - 'servers/Azure.Mcp.Server/docs/**'
+      - 'servers/Azure.Mcp.Server/README.md'
+      - 'servers/Azure.Mcp.Server/tests/Azure.Mcp.Server.Tests/Infrastructure/ConsolidatedToolMetadataTests.cs'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sreagent-validation-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: .NET 10 / Windows / SRE Agent
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.403
+
+      - name: Show SDK
+        shell: pwsh
+        run: dotnet --info
+
+      - name: Restore SRE Agent tests
+        shell: pwsh
+        run: >
+          dotnet restore
+          tools/Azure.Mcp.Tools.SreAgent/tests/Azure.Mcp.Tools.SreAgent.Tests/Azure.Mcp.Tools.SreAgent.Tests.csproj
+          --source https://pkgs.dev.azure.com/azure-sdk/public/_packaging/azure-sdk-for-net/nuget/v3/index.json
+          --source https://api.nuget.org/v3/index.json
+
+      - name: Run SRE Agent command regression tests
+        shell: pwsh
+        run: >
+          dotnet test
+          --project tools/Azure.Mcp.Tools.SreAgent/tests/Azure.Mcp.Tools.SreAgent.Tests/Azure.Mcp.Tools.SreAgent.Tests.csproj
+          --no-restore
+          --configuration Debug
+          --filter "FullyQualifiedName~ThreadsInvestigateYoloCommandTests|FullyQualifiedName~WorkflowsApplyCommandTests"
+
+      - name: Restore Azure MCP server tests
+        shell: pwsh
+        run: >
+          dotnet restore
+          servers/Azure.Mcp.Server/tests/Azure.Mcp.Server.Tests/Azure.Mcp.Server.Tests.csproj
+          --source https://pkgs.dev.azure.com/azure-sdk/public/_packaging/azure-sdk-for-net/nuget/v3/index.json
+          --source https://api.nuget.org/v3/index.json
+
+      - name: Run consolidated metadata regression tests
+        shell: pwsh
+        run: >
+          dotnet test
+          --project servers/Azure.Mcp.Server/tests/Azure.Mcp.Server.Tests/Azure.Mcp.Server.Tests.csproj
+          --no-restore
+          --configuration Debug
+          --filter "FullyQualifiedName~ConsolidatedToolMetadataTests"
+
+      - name: Verify C# formatting
+        shell: pwsh
+        run: |
+          dotnet format whitespace tools/Azure.Mcp.Tools.SreAgent/src/Azure.Mcp.Tools.SreAgent.csproj --verify-no-changes --no-restore
+          dotnet format whitespace tools/Azure.Mcp.Tools.SreAgent/tests/Azure.Mcp.Tools.SreAgent.Tests/Azure.Mcp.Tools.SreAgent.Tests.csproj --verify-no-changes --no-restore
+          dotnet format whitespace servers/Azure.Mcp.Server/tests/Azure.Mcp.Server.Tests/Azure.Mcp.Server.Tests.csproj --verify-no-changes --no-restore
+
+      - name: Validate server README packaging annotations
+        shell: pwsh
+        run: |
+          ./eng/scripts/Process-PackageReadMe.ps1 -Command validate -InputReadMePath servers/Azure.Mcp.Server/README.md
+
+      - name: Run spelling check on changed files
+        shell: pwsh
+        run: |
+          $files = git diff --name-only origin/main...HEAD
+          $files | ./eng/common/spelling/Invoke-Cspell.ps1
