@@ -68,6 +68,19 @@ jobs:
         shell: pwsh
         run: dotnet build servers/Azure.Mcp.Server/src/Azure.Mcp.Server.csproj --no-restore /p:NuGetAudit=false
 
+      - name: Inspect YOLO CLI metadata
+        if: github.event.pull_request.head.ref == 'fix/sreagent-yolo-investigation-confirmation'
+        shell: pwsh
+        run: |
+          $output = & "./servers/Azure.Mcp.Server/src/bin/Debug/net10.0/azmcp.exe" tools list
+          if ($LASTEXITCODE -ne 0) { throw "azmcp tools list failed with exit code $LASTEXITCODE" }
+          $response = $output | ConvertFrom-Json
+          $matches = @($response.results | Where-Object { $_.command -eq "sreagent threads investigate yolo" })
+          Write-Host "YOLO command entries found: $($matches.Count)"
+          $matches | ConvertTo-Json -Depth 12
+          if ($matches.Count -ne 1) { throw "Expected exactly one YOLO command entry." }
+          if ($matches[0].metadata.destructive.value -ne $true) { throw "CLI reports YOLO destructive metadata as false." }
+
       - name: Verify generated CLI metadata matches committed docs
         shell: pwsh
         run: |
