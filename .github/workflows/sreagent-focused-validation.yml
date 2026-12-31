@@ -39,17 +39,17 @@ jobs:
         shell: pwsh
         run: dotnet restore tools/Azure.Mcp.Tools.SreAgent/tests/Azure.Mcp.Tools.SreAgent.Tests/Azure.Mcp.Tools.SreAgent.Tests.csproj /p:NuGetAudit=false
 
-      - name: Run SRE Agent command regression tests
+      - name: Run SRE Agent unit tests
         shell: pwsh
-        run: dotnet test tools/Azure.Mcp.Tools.SreAgent/tests/Azure.Mcp.Tools.SreAgent.Tests/Azure.Mcp.Tools.SreAgent.Tests.csproj --no-restore /p:NuGetAudit=false --filter "FullyQualifiedName~ThreadsInvestigateYoloCommandTests|FullyQualifiedName~WorkflowsApplyCommandTests"
+        run: dotnet test tools/Azure.Mcp.Tools.SreAgent/tests/Azure.Mcp.Tools.SreAgent.Tests/Azure.Mcp.Tools.SreAgent.Tests.csproj --no-restore /p:NuGetAudit=false --filter-not-trait "TestType=Live"
 
       - name: Restore Azure MCP server tests
         shell: pwsh
         run: dotnet restore servers/Azure.Mcp.Server/tests/Azure.Mcp.Server.Tests/Azure.Mcp.Server.Tests.csproj /p:NuGetAudit=false
 
-      - name: Run consolidated metadata regression tests
+      - name: Run Azure MCP server unit tests
         shell: pwsh
-        run: dotnet test servers/Azure.Mcp.Server/tests/Azure.Mcp.Server.Tests/Azure.Mcp.Server.Tests.csproj --no-restore /p:NuGetAudit=false --filter "FullyQualifiedName~ConsolidatedToolMetadataTests"
+        run: dotnet test servers/Azure.Mcp.Server/tests/Azure.Mcp.Server.Tests/Azure.Mcp.Server.Tests.csproj --no-restore /p:NuGetAudit=false --filter-not-trait "TestType=Live"
 
       - name: Verify C# formatting
         shell: pwsh
