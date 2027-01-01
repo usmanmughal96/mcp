@@ -1,4 +1,4 @@
-name: Temporary SRE Agent validation
+name: Temporary SRE Agent validation (run)
 
 on:
   push:
